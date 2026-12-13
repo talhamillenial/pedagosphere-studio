@@ -103,10 +103,11 @@ function normaliseEvidence(value: string): string {
   return value.replace(/\s+/g, " ").trim().toLocaleLowerCase();
 }
 
-function lessonStrings(value: unknown): string[] {
+export function lessonEvidenceSources(value: unknown): string[] {
   if (typeof value === "string" || typeof value === "number") return [String(value)];
-  if (Array.isArray(value)) return value.flatMap(lessonStrings);
-  if (value && typeof value === "object") return Object.values(value).flatMap(lessonStrings);
+  if (Array.isArray(value)) return value.flatMap(lessonEvidenceSources);
+  if (value && typeof value === "object")
+    return Object.values(value).flatMap(lessonEvidenceSources);
   return [];
 }
 
@@ -118,7 +119,9 @@ export function isEvidenceGrounded(
   if (item.evidenceMissing) return item.evidence.length === 0;
   if (!item.evidence) return false;
   const evidence = normaliseEvidence(item.evidence);
-  return lessonStrings(plan).some((segment) => normaliseEvidence(segment).includes(evidence));
+  return lessonEvidenceSources(plan).some((segment) =>
+    normaliseEvidence(segment).includes(evidence),
+  );
 }
 
 export function criticalIssueIdentity(issue: CriticalIssue): string {

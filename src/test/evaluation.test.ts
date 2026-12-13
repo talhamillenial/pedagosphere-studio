@@ -12,6 +12,7 @@ import {
   domainScore,
   hasExactIndicatorCoverage,
   isEvidenceGrounded,
+  lessonEvidenceSources,
   overallPercentage,
   overallScore,
   TRACE_R_FRAMEWORK_VERSION,
@@ -252,5 +253,17 @@ describe("TRACE–R evidence and comparison safeguards", () => {
     const prompt = buildEvaluationPrompt(config, plan);
     expect(prompt).toContain(JSON.stringify(config));
     expect(prompt).toContain(JSON.stringify(plan));
+  });
+
+  it("supplies exact lesson-only evidence sources without joining separate fields", () => {
+    const sources = lessonEvidenceSources(plan);
+    expect(sources).toContain("Display two leaves.");
+    expect(sources).toContain("Share prior ideas.");
+    expect(sources).not.toContain("Display two leaves. Share prior ideas.");
+    expect(sources).not.toContain(config.outcome);
+    expect(buildEvaluationPrompt(config, plan)).toContain(JSON.stringify(sources));
+    expect(
+      sources.every((evidence) => isEvidenceGrounded({ evidence, evidenceMissing: false }, plan)),
+    ).toBe(true);
   });
 });

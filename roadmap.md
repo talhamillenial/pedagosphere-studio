@@ -23,6 +23,6 @@
 - [x] Add independent reassessment and before-and-after score and critical-issue comparisons.
 - [x] Complete Research & Methodology with the required limitations and curriculum context fields.
 - [x] Add focused scoring, comparison, validation and workflow tests.
-- [ ] Verify real evaluation, teacher revision, reassessment and comparison; the first real evaluation test timed out.
+- [ ] Verify real evaluation, teacher revision, reassessment and comparison; Gemini responded but quoted evidence failed grounding validation. Retry with explicit lesson-only source strings.
 - [x] Verify all eight pages on mobile, seven navigation links, safe generation errors, and original-version preservation tests.
 - [x] Bound stalled evaluation requests to two minutes; timeout test and browser retry-error checks pass without substituted results.
