@@ -29,4 +29,5 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-- App-wide lesson state lives in src/lib/lesson-store.tsx (React context + localStorage) until a backend exists; TRACE–R domains/indicators are defined once in src/lib/trace-r.ts.
+- App-wide original/revised lesson state lives in src/lib/lesson-store.tsx (React context + localStorage) until a backend exists; keep versions separate and never imply server persistence.
+- TRACE–R domains/indicators are defined once in src/lib/trace-r.ts; shared scoring and comparison rules live in src/lib/evaluation.ts, while Gemini calls remain in server functions.
