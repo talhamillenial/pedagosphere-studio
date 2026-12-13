@@ -24,6 +24,6 @@
 - [x] Complete Research & Methodology with the required limitations and curriculum context fields.
 - [x] Add focused scoring, comparison, validation and workflow tests.
 - [x] Verify real Gemini evaluation: exact lesson sources produced an accepted 24-indicator result displayed with model and framework version.
-- [ ] Verify teacher revision, reassessment and comparison; corrected browser check is running after its case-sensitive heading match missed the successful evaluation.
+- [x] Verify teacher decisions, revision, real Gemini reassessment and comparison; both 24-indicator evaluations and the original lesson remain independently preserved, desktop/mobile comparison renders, seven mobile links and no page errors.
 - [x] Verify all eight pages on mobile, seven navigation links, safe generation errors, and original-version preservation tests.
 - [x] Bound stalled evaluation requests to two minutes; timeout test and browser retry-error checks pass without substituted results.
