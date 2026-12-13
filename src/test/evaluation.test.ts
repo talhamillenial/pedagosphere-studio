@@ -239,6 +239,15 @@ describe("TRACE–R evidence and comparison safeguards", () => {
     expect(comparison.map((item) => item.status).sort()).toEqual(["new", "resolved", "unresolved"]);
   });
 
+  it("keeps a serious concern unresolved even when the revised score is 96/96", () => {
+    const original = evaluation(3, [issue("serious-science-concern")]);
+    const revised = evaluation(4, [issue("serious-science-concern")]);
+    expect(overallScore(revised)).toBe(96);
+    expect(compareCriticalIssues(original, revised)).toMatchObject([
+      { status: "unresolved", revised: { severity: "High" } },
+    ]);
+  });
+
   it("passes the exact saved configuration and lesson content to Gemini", () => {
     const prompt = buildEvaluationPrompt(config, plan);
     expect(prompt).toContain(JSON.stringify(config));
