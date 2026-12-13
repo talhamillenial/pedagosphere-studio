@@ -6,7 +6,7 @@ import { DOMAINS } from "@/lib/trace-r";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
-  head: () => pageHead("Dashboard", "Overview of your lesson design and TRACE–R evaluation workflow for Grades 5–10 Science."),
+  head: () => pageHead("Dashboard", "Lesson design for Grades 5–10 teachers across all subjects, with an initial science-focused TRACE–R evaluation implementation."),
   component: Dashboard,
 });
 
@@ -14,6 +14,7 @@ const STEPS = [
   { to: "/studio", title: "Configure the lesson", body: "Grade, subject and your exact curriculum learning outcome.", live: true },
   { to: "/designer", title: "Generate with GenAI", body: "An AI model drafts a lesson plan from your configuration.", live: false },
   { to: "/evaluation", title: "Evaluate with TRACE–R", body: "Six domains, four observable indicators each.", live: false },
+  { to: "/critical-errors", title: "Review critical errors", body: "A separate checkpoint for serious issues before revision.", live: false },
   { to: "/review", title: "Review & revise", body: "You edit the draft using the evaluation feedback.", live: false },
   { to: "/reports", title: "Reassess & compare", body: "The revised version is re-evaluated and compared.", live: false },
 ] as const;
@@ -25,7 +26,8 @@ function Dashboard() {
       <section className="bg-hero rounded-2xl p-8 text-primary-foreground shadow-card md:p-12">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">Powered by TRACE–R · an Evaluation Framework</p>
         <h1 className="mt-3 max-w-2xl text-4xl font-semibold md:text-5xl">PedagoSphere</h1>
-        <p className="mt-3 max-w-2xl text-lg text-primary-foreground/85">An Intelligent Platform for Instructional Design and Evaluation — for Science teachers of Grades 5–10 in Pakistan.</p>
+        <p className="mt-3 max-w-2xl text-lg text-primary-foreground/85">An Intelligent Platform for Instructional Design and Evaluation for Grades 5–10 teachers in Pakistan.</p>
+        <p className="mt-2 max-w-2xl font-semibold text-primary-foreground">Designed for Teachers Across All Subjects and Disciplines.</p>
         <Link to="/studio" className="mt-7 inline-flex items-center gap-2 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-gold-foreground hover:bg-gold/90">
           {config ? "Continue your lesson" : "Start a new lesson"} <ArrowRight className="h-4 w-4" />
         </Link>
@@ -65,6 +67,8 @@ function Dashboard() {
             <ul className="grid grid-cols-2 gap-2 text-sm">
               {DOMAINS.map((d) => <li key={d.id} className="rounded-md bg-muted px-3 py-2"><span className="font-semibold text-accent">{d.short}</span> {d.name}</li>)}
             </ul>
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">The initial research-backed evaluation implementation is focused on science lesson plans. No validation for every subject is claimed.</p>
+            <Link to="/research" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">Research & Methodology <ArrowRight className="h-4 w-4" /></Link>
           </Panel>
         </div>
       </div>

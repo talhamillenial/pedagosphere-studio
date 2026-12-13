@@ -15,7 +15,7 @@ export const Route = createFileRoute("/review")({
 function Review() {
   return (
     <>
-      <PageHeader eyebrow="Step 4" title="Teacher Review & Revision" description="Read the draft alongside its TRACE–R feedback, then edit it in your own professional judgement." />
+      <PageHeader eyebrow="Step 5" title="Teacher Review & Revision" description="Read the draft alongside its TRACE–R feedback, then edit it in your own professional judgement." />
       <div className="space-y-6">
         <NotConnected feature="Lesson revision" detail="There is no generated lesson to revise yet. Editing unlocks once AI generation and evaluation are connected." />
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">

@@ -10,7 +10,7 @@ import { GRADES, subjectsForGrade, bandForGrade, BAND_EXPECTATIONS, type Grade }
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/studio")({
-  head: () => pageHead("Instructional Design Studio", "Configure a Grades 5–10 Science lesson using your exact curriculum learning outcome."),
+  head: () => pageHead("Instructional Design Studio", "Configure a Grades 5–10 lesson in any subject using your exact curriculum learning outcome."),
   component: Studio,
 });
 
@@ -52,7 +52,7 @@ function Studio() {
                 {GRADES.map((g) => <option key={g} value={g}>Grade {g}</option>)}
               </select>
             </Field>
-            <Field id="subject" label="Subject" hint={f.grade >= 9 ? "Choose the subject as taught at your school." : undefined}>
+            <Field id="subject" label="Subject" hint="Choose any discipline taught at your school.">
               <select id="subject" className={selectCls} value={f.subject} onChange={(e) => set("subject", e.target.value)}>
                 {subjectsForGrade(f.grade).map((s) => <option key={s}>{s}</option>)}
               </select>
@@ -78,7 +78,7 @@ function Studio() {
           <Panel title="Developmental expectations">
             <p className="mb-3 text-sm font-semibold text-accent">{band.label}</p>
             <ul className="space-y-2 text-sm">{band.focus.map((x) => <li key={x} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />{x}</li>)}</ul>
-            <div className="mt-4"><Note>TRACE–R adjusts its evaluation expectations to this grade band.</Note></div>
+            <div className="mt-4 space-y-3"><Note>Lesson design is available across disciplines, with expectations adjusted to this grade band.</Note><Note>The initial research-backed TRACE–R evaluation implementation remains focused on science lesson plans; validation for other subjects is not claimed.</Note></div>
           </Panel>
         </div>
       </form>

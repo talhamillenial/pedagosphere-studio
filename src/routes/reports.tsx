@@ -12,7 +12,7 @@ export const Route = createFileRoute("/reports")({
 function Reports() {
   return (
     <>
-      <PageHeader eyebrow="Step 5" title="Reassessment & Reports" description="GenAI reassesses your revised lesson with TRACE–R, and both versions are compared domain by domain." actions={<Button variant="outline" disabled>Export report</Button>} />
+      <PageHeader eyebrow="Step 6" title="Reassessment & Reports" description="GenAI reassesses your revised lesson with TRACE–R, and both versions are compared domain by domain." actions={<Button variant="outline" disabled>Export report</Button>} />
       <div className="space-y-6">
         <NotConnected feature="Reassessment and comparison" detail="No original or revised evaluation exists yet, so the comparison below is empty. Export is not yet available." />
         <Panel title="Version comparison">

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CriticalErrorsRouteImport } from './routes/critical-errors'
 import { Route as DesignerRouteImport } from './routes/designer'
 import { Route as EvaluationRouteImport } from './routes/evaluation'
 import { Route as ReportsRouteImport } from './routes/reports'
@@ -20,6 +21,11 @@ import { Route as StudioRouteImport } from './routes/studio'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CriticalErrorsRoute = CriticalErrorsRouteImport.update({
+  id: '/critical-errors',
+  path: '/critical-errors',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesignerRoute = DesignerRouteImport.update({
@@ -55,6 +61,7 @@ const StudioRoute = StudioRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/critical-errors': typeof CriticalErrorsRoute
   '/designer': typeof DesignerRoute
   '/evaluation': typeof EvaluationRoute
   '/reports': typeof ReportsRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/critical-errors': typeof CriticalErrorsRoute
   '/designer': typeof DesignerRoute
   '/evaluation': typeof EvaluationRoute
   '/reports': typeof ReportsRoute
@@ -74,6 +82,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/critical-errors': typeof CriticalErrorsRoute
   '/designer': typeof DesignerRoute
   '/evaluation': typeof EvaluationRoute
   '/reports': typeof ReportsRoute
@@ -85,6 +94,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/critical-errors'
     | '/designer'
     | '/evaluation'
     | '/reports'
@@ -94,6 +104,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/critical-errors'
     | '/designer'
     | '/evaluation'
     | '/reports'
@@ -103,6 +114,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/critical-errors'
     | '/designer'
     | '/evaluation'
     | '/reports'
@@ -113,6 +125,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CriticalErrorsRoute: typeof CriticalErrorsRoute
   DesignerRoute: typeof DesignerRoute
   EvaluationRoute: typeof EvaluationRoute
   ReportsRoute: typeof ReportsRoute
@@ -128,6 +141,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/critical-errors': {
+      id: '/critical-errors'
+      path: '/critical-errors'
+      fullPath: '/critical-errors'
+      preLoaderRoute: typeof CriticalErrorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/designer': {
@@ -177,6 +197,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CriticalErrorsRoute: CriticalErrorsRoute,
   DesignerRoute: DesignerRoute,
   EvaluationRoute: EvaluationRoute,
   ReportsRoute: ReportsRoute,

@@ -1,9 +1,23 @@
 export type Grade = 5 | 6 | 7 | 8 | 9 | 10;
 export const GRADES: Grade[] = [5, 6, 7, 8, 9, 10];
 
-/** Subject options per grade. Grades 9–10 separate sciences; teachers may still choose General Science where their curriculum uses it. */
-export function subjectsForGrade(grade: Grade): string[] {
-  return grade <= 8 ? ["General Science"] : ["Biology", "Chemistry", "Physics", "General Science"];
+export const SUBJECTS = [
+  "General Science",
+  "Biology",
+  "Chemistry",
+  "Physics",
+  "Mathematics",
+  "English",
+  "Urdu",
+  "Social Studies",
+  "Computer Science",
+  "Islamiat",
+  "Other",
+] as const;
+
+/** Lesson design is open to every discipline; subject availability is not restricted by grade. */
+export function subjectsForGrade(_grade: Grade): string[] {
+  return [...SUBJECTS];
 }
 
 export type Band = "upper-primary" | "middle" | "secondary";
@@ -14,15 +28,15 @@ export function bandForGrade(grade: Grade): Band {
 export const BAND_EXPECTATIONS: Record<Band, { label: string; focus: string[] }> = {
   "upper-primary": {
     label: "Grades 5–6 · Upper primary",
-    focus: ["Concrete, hands-on experiences before abstraction", "Short, clearly sequenced tasks", "Everyday vocabulary bridged to key scientific terms", "Frequent, low-stakes checks for understanding"],
+    focus: ["Concrete, hands-on experiences before abstraction", "Short, clearly sequenced tasks", "Everyday vocabulary bridged to subject-specific terminology", "Frequent, low-stakes checks for understanding"],
   },
   middle: {
     label: "Grades 7–8 · Middle",
-    focus: ["Guided inquiry with structured variables", "Linking observations to simple models", "Explicit scientific vocabulary in context", "Reasoning prompts that ask learners to justify"],
+    focus: ["Structured exploration of ideas, examples and problems", "Linking examples or evidence to explanations", "Explicit subject-specific vocabulary in context", "Reasoning prompts that ask learners to justify"],
   },
   secondary: {
     label: "Grades 9–10 · Secondary",
-    focus: ["Subject-specific conceptual depth and precision", "Quantitative reasoning where appropriate", "Evaluation of evidence and experimental design", "Assessment aligned to board examination demands"],
+    focus: ["Subject-specific conceptual depth and precision", "Quantitative reasoning where appropriate", "Evaluation of evidence, methods and reasoning", "Assessment aligned to curriculum and examination demands"],
   },
 };
 

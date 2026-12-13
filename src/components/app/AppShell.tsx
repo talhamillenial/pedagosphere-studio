@@ -1,16 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { LayoutDashboard, Compass, Sparkles, ClipboardCheck, PenLine, BarChart3, BookOpen, Menu, X } from "lucide-react";
+import { LayoutDashboard, Compass, Sparkles, ClipboardCheck, ShieldAlert, PenLine, BarChart3, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/studio", label: "Instructional Design Studio", icon: Compass },
   { to: "/designer", label: "AI Lesson Designer", icon: Sparkles },
-  { to: "/evaluation", label: "TRACE–R Evaluation", icon: ClipboardCheck },
+  { to: "/evaluation", label: "TRACE–R Evaluation Engine", icon: ClipboardCheck },
+  { to: "/critical-errors", label: "Critical-Error Review", icon: ShieldAlert },
   { to: "/review", label: "Teacher Review & Revision", icon: PenLine },
   { to: "/reports", label: "Reassessment & Reports", icon: BarChart3 },
-  { to: "/research", label: "Research & Methodology", icon: BookOpen },
 ] as const;
 
 function Brand() {
@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           activeProps={{ className: "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" }}>
           <Icon className="h-4 w-4 shrink-0" aria-hidden />
           <span className="flex-1">{label}</span>
-          {i > 0 && i < 6 && <span className="text-[10px] text-sidebar-foreground/50">{i}</span>}
+          {i > 0 && <span className="text-[10px] text-sidebar-foreground/50">{i}</span>}
         </Link>
       ))}
     </nav>
@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[18rem_1fr]">
       <aside className="hidden bg-sidebar p-5 lg:sticky lg:top-0 lg:block lg:h-screen">
         <Brand />{nav}
-        <p className="absolute bottom-5 left-5 right-5 text-[11px] leading-relaxed text-sidebar-foreground/60">An Intelligent Platform for Instructional Design and Evaluation · Grades 5–10 Science</p>
+        <p className="absolute bottom-5 left-5 right-5 text-[11px] leading-relaxed text-sidebar-foreground/60">Instructional design across all disciplines · Grades 5–10</p>
       </aside>
       <div className="flex items-center justify-between bg-sidebar px-4 py-3 lg:hidden">
         <Brand />

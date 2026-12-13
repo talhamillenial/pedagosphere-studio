@@ -7,7 +7,7 @@ import { useLesson } from "@/lib/lesson-store";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/designer")({
-  head: () => pageHead("AI Lesson Designer", "Generate a draft Science lesson plan from your configured learning outcome."),
+  head: () => pageHead("AI Lesson Designer", "Generate a draft lesson plan in any subject from your configured learning outcome."),
   component: Designer,
 });
 

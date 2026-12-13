@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader, Panel, NotConnected } from "@/components/app/kit";
+import { PageHeader, Panel, NotConnected, Note } from "@/components/app/kit";
 import { ConfigSummary } from "@/components/app/ConfigSummary";
 import { useLesson } from "@/lib/lesson-store";
 import { DOMAINS, RATING_SCALE, BAND_EXPECTATIONS, bandForGrade, MAX_DOMAIN_SCORE } from "@/lib/trace-r";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/evaluation")({
-  head: () => pageHead("TRACE–R Evaluation", "Evaluate a lesson across six TRACE–R domains and 24 observable indicators."),
+  head: () => pageHead("TRACE–R Evaluation Engine", "Explore the six-domain TRACE–R structure for the initial science-focused lesson evaluation implementation."),
   component: Evaluation,
 });
 
@@ -14,9 +14,10 @@ function Evaluation() {
   const { config } = useLesson();
   return (
     <>
-      <PageHeader eyebrow="Step 3" title="TRACE–R Evaluation" description="Each lesson is rated against six domains with four observable indicators each, adapted to the grade band." />
+      <PageHeader eyebrow="Step 3" title="TRACE–R Evaluation Engine" description="Each science lesson is rated against six domains with four observable indicators each, adapted to the grade band." />
       <div className="space-y-6">
         <NotConnected feature="Automated TRACE–R evaluation" detail="Scores appear as “—” because no lesson has been generated and no evaluation model is connected." />
+        <Note>The initial research-backed implementation remains focused on science lesson plans. Selecting another subject for lesson design does not mean TRACE–R has been validated for that subject.</Note>
         {config && <><ConfigSummary c={config} /><p className="text-sm text-muted-foreground">Expectations applied: <span className="font-semibold text-accent">{BAND_EXPECTATIONS[bandForGrade(config.grade)].label}</span></p></>}
         <Panel title="Rating scale">
           <ul className="flex flex-wrap gap-2 text-sm">{RATING_SCALE.map((r) => <li key={r.value} className="rounded-md bg-muted px-3 py-1.5"><span className="font-semibold">{r.value}</span> · {r.label}</li>)}</ul>

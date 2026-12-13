@@ -84,10 +84,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "PedagoSphere — Instructional Design & Evaluation" },
-      { name: "description", content: "PedagoSphere, powered by the TRACE–R evaluation framework, helps Grades 5–10 Science teachers design and evaluate lessons." },
+      { name: "description", content: "PedagoSphere helps Grades 5–10 teachers across all subjects design lessons, with an initial science-focused TRACE–R evaluation implementation." },
       
       { property: "og:title", content: "PedagoSphere — Instructional Design & Evaluation" },
-      { property: "og:description", content: "PedagoSphere, powered by the TRACE–R evaluation framework, helps Grades 5–10 Science teachers design and evaluate lessons." },
+      { property: "og:description", content: "PedagoSphere helps Grades 5–10 teachers across all subjects design lessons, with an initial science-focused TRACE–R evaluation implementation." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

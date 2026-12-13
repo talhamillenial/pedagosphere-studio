@@ -14,7 +14,8 @@ function Research() {
       <PageHeader eyebrow="About the framework" title="Research & Methodology" description="PedagoSphere is the platform. TRACE–R is the evaluation framework that powers it." />
       <div className="space-y-6">
         <Panel title="Status of evidence">
-          <p className="text-sm leading-relaxed">TRACE–R is presented here as a working framework. No validation studies, reliability statistics or research findings are reported on this page, and none should be inferred. Results will be added only when real studies are conducted and documented.</p>
+          <p className="text-sm leading-relaxed">PedagoSphere supports lesson design for teachers across all subjects and disciplines in Grades 5–10. The initial research-backed TRACE–R evaluation implementation remains focused on science lesson plans; validation for every subject is not claimed.</p>
+          <p className="mt-3 text-sm leading-relaxed">TRACE–R is presented here as a working framework. No validation studies, reliability statistics or research findings are reported on this page, and none should be inferred. Results will be added only when real studies are conducted and documented.</p>
         </Panel>
         <Panel title="Evaluation cycle">
           <ol className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
