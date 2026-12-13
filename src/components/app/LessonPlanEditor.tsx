@@ -277,7 +277,9 @@ export function LessonPlanEditor({
                     value={activity.name}
                     onChange={(event) =>
                       change((next) => {
-                        next.studentActivities[index]!.name = event.target.value;
+                        const item = next.studentActivities[index];
+                        if (!item) return;
+                        item.name = event.target.value;
                       })
                     }
                   />
@@ -291,7 +293,9 @@ export function LessonPlanEditor({
                     value={activity.minutes}
                     onChange={(event) =>
                       change((next) => {
-                        next.studentActivities[index]!.minutes = Number(event.target.value);
+                        const item = next.studentActivities[index];
+                        if (!item) return;
+                        item.minutes = Number(event.target.value);
                       })
                     }
                   />
@@ -302,7 +306,9 @@ export function LessonPlanEditor({
                     value={activity.grouping}
                     onChange={(event) =>
                       change((next) => {
-                        next.studentActivities[index]!.grouping = event.target.value;
+                        const item = next.studentActivities[index];
+                        if (!item) return;
+                        item.grouping = event.target.value;
                       })
                     }
                   />
@@ -314,7 +320,9 @@ export function LessonPlanEditor({
                 items={activity.instructions}
                 onChange={(items) =>
                   change((next) => {
-                    next.studentActivities[index]!.instructions = items;
+                    const item = next.studentActivities[index];
+                    if (!item) return;
+                    item.instructions = items;
                   })
                 }
               />
@@ -325,7 +333,9 @@ export function LessonPlanEditor({
                   value={activity.evidenceOfLearning}
                   onChange={(event) =>
                     change((next) => {
-                      next.studentActivities[index]!.evidenceOfLearning = event.target.value;
+                      const item = next.studentActivities[index];
+                      if (!item) return;
+                      item.evidenceOfLearning = event.target.value;
                     })
                   }
                 />
@@ -348,7 +358,9 @@ export function LessonPlanEditor({
                   value={item.moment}
                   onChange={(event) =>
                     change((next) => {
-                      next.formativeAssessment[index]!.moment = event.target.value;
+                      const item = next.formativeAssessment[index];
+                      if (!item) return;
+                      item.moment = event.target.value;
                     })
                   }
                 />
@@ -359,7 +371,9 @@ export function LessonPlanEditor({
                   value={item.questionOrTask}
                   onChange={(event) =>
                     change((next) => {
-                      next.formativeAssessment[index]!.questionOrTask = event.target.value;
+                      const item = next.formativeAssessment[index];
+                      if (!item) return;
+                      item.questionOrTask = event.target.value;
                     })
                   }
                 />
@@ -371,7 +385,9 @@ export function LessonPlanEditor({
                   value={item.lookFor}
                   onChange={(event) =>
                     change((next) => {
-                      next.formativeAssessment[index]!.lookFor = event.target.value;
+                      const item = next.formativeAssessment[index];
+                      if (!item) return;
+                      item.lookFor = event.target.value;
                     })
                   }
                 />
@@ -383,7 +399,9 @@ export function LessonPlanEditor({
                   value={item.feedbackMove}
                   onChange={(event) =>
                     change((next) => {
-                      next.formativeAssessment[index]!.feedbackMove = event.target.value;
+                      const item = next.formativeAssessment[index];
+                      if (!item) return;
+                      item.feedbackMove = event.target.value;
                     })
                   }
                 />
@@ -448,7 +466,9 @@ export function LessonPlanEditor({
                   value={item.phase}
                   onChange={(event) =>
                     change((next) => {
-                      next.timing[index]!.phase = event.target.value;
+                      const item = next.timing[index];
+                      if (!item) return;
+                      item.phase = event.target.value;
                     })
                   }
                 />
@@ -462,7 +482,9 @@ export function LessonPlanEditor({
                   value={item.minutes}
                   onChange={(event) =>
                     change((next) => {
-                      next.timing[index]!.minutes = Number(event.target.value);
+                      const item = next.timing[index];
+                      if (!item) return;
+                      item.minutes = Number(event.target.value);
                     })
                   }
                 />
