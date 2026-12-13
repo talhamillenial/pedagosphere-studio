@@ -25,4 +25,4 @@
 - [x] Add focused scoring, comparison, validation and workflow tests.
 - [ ] Verify real evaluation, teacher revision, reassessment and comparison; the first real evaluation test timed out.
 - [x] Verify all eight pages on mobile, seven navigation links, safe generation errors, and original-version preservation tests.
-- [ ] Bound stalled evaluation requests and verify retry feedback without substituting results.
+- [x] Bound stalled evaluation requests to two minutes; timeout test and browser retry-error checks pass without substituted results.
