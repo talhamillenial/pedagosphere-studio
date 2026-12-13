@@ -31,3 +31,4 @@ use the editor.
 
 - App-wide original/revised lesson state lives in src/lib/lesson-store.tsx (React context + localStorage) until a backend exists; keep versions separate and never imply server persistence.
 - TRACE–R domains/indicators are defined once in src/lib/trace-r.ts; shared scoring and comparison rules live in src/lib/evaluation.ts, while Gemini calls remain in server functions.
+- Gemini evaluation requests must bound both response headers and body reads with a timeout so provider stalls return a recoverable error rather than indefinite loading.

@@ -147,12 +147,15 @@ export const evaluateLessonWithTraceR = createServerFn({ method: "POST" })
       };
     }
 
+    const requestSignal = AbortSignal.timeout(120_000);
     let response: Response;
+    let responseText: string;
     try {
       response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
         {
           method: "POST",
+          signal: requestSignal,
           headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
@@ -167,19 +170,20 @@ export const evaluateLessonWithTraceR = createServerFn({ method: "POST" })
           }),
         },
       );
+      if (!response.ok) return { ok: false, error: httpError(response.status) };
+      responseText = await response.text();
     } catch {
       return {
         ok: false,
-        error:
-          "The server could not reach Gemini. Please try again; no evaluation was substituted.",
+        error: requestSignal.aborted
+          ? "Gemini did not finish the evaluation within two minutes. Please try again; your saved lesson and previous evaluation remain unchanged."
+          : "The server could not reach Gemini. Please try again; no evaluation was substituted.",
       };
     }
 
-    if (!response.ok) return { ok: false, error: httpError(response.status) };
-
     let parsed: z.infer<typeof evaluationAIResponseSchema>;
     try {
-      const payload = geminiApiResponseSchema.parse(await response.json());
+      const payload = geminiApiResponseSchema.parse(JSON.parse(responseText));
       const text =
         payload.candidates?.[0]?.content?.parts.map((part) => part.text ?? "").join("") ?? "";
       if (!text)

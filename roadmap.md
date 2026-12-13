@@ -12,7 +12,7 @@
 - [x] Add one secure server-side Gemini generation function using the exact model identifier `gemini-3.8-flash`.
 - [x] Display validated lesson plans with loading, success and useful error states in the existing Designer.
 - [x] Verify focused tests, the production build, the Studio-to-Designer browser flow and backend error handling.
-- [ ] Verify a real Gemini lesson response now that `GEMINI_API_KEY` is present in the backend secret store.
+- [x] Verify a real Gemini lesson response using the existing backend secret.
 
 ## Research prototype completion
 
@@ -23,4 +23,6 @@
 - [x] Add independent reassessment and before-and-after score and critical-issue comparisons.
 - [x] Complete Research & Methodology with the required limitations and curriculum context fields.
 - [x] Add focused scoring, comparison, validation and workflow tests.
-- [ ] Verify real Gemini generation and the complete desktop/mobile workflow; browser verification is running.
+- [ ] Verify real evaluation, teacher revision, reassessment and comparison; the first real evaluation test timed out.
+- [x] Verify all eight pages on mobile, seven navigation links, safe generation errors, and original-version preservation tests.
+- [ ] Bound stalled evaluation requests and verify retry feedback without substituting results.
