@@ -104,7 +104,7 @@ export function LessonPlanEditor({
       >
         <div className="space-y-5">
           <Note>
-            Saving creates or updates only the separate revised version. The original Gemini lesson
+            Saving creates or updates only the separate revised version. The original AI-generated lesson
             and original evaluation remain unchanged.
           </Note>
           {error && (

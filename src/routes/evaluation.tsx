@@ -15,7 +15,7 @@ export const Route = createFileRoute("/evaluation")({
   head: () =>
     pageHead(
       "TRACE–R Evaluation Engine",
-      "Evaluate an actual Gemini lesson against 24 TRACE–R indicators with grounded evidence and critical-error safeguards.",
+      "Evaluate an actual AI-generated lesson against 24 TRACE–R indicators with grounded evidence and critical-error safeguards.",
     ),
   component: Evaluation,
 });

@@ -110,3 +110,24 @@ describe("lesson generation contract", () => {
     expect(lessonPlanSchema.safeParse(withoutExitTicket).success).toBe(false);
   });
 });
+
+import OpenAI from "openai";
+import { lessonPlanJsonSchema, openAiErrorMessage } from "@/lib/lesson-generation.functions";
+
+describe("OpenAI lesson provider", () => {
+  it("requires every lesson-plan section in the strict JSON Schema", () => {
+    expect(lessonPlanJsonSchema["required"]).toEqual(Object.keys(plan));
+    expect(lessonPlanJsonSchema["additionalProperties"]).toBe(false);
+  });
+
+  it("explains a 429 rate limit without exposing provider details", () => {
+    const error = OpenAI.APIError.generate(
+      429,
+      { error: { message: "secret detail" } },
+      "x",
+      new Headers(),
+    );
+    expect(openAiErrorMessage(error)).toContain("HTTP 429");
+    expect(openAiErrorMessage(error)).not.toContain("secret detail");
+  });
+});

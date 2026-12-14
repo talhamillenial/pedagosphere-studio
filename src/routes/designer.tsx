@@ -14,7 +14,7 @@ export const Route = createFileRoute("/designer")({
   head: () =>
     pageHead(
       "AI Lesson Designer",
-      "Generate a complete, structured lesson plan from your saved Instructional Design Studio configuration using Google Gemini.",
+      "Generate a complete, structured lesson plan from your saved Instructional Design Studio configuration using OpenAI.",
     ),
   component: Designer,
 });
@@ -92,7 +92,7 @@ function Designer() {
                   <Sparkles className="mx-auto mb-3 h-6 w-6 text-accent" aria-hidden />
                   <p className="font-medium text-primary">Your saved configuration is ready.</p>
                   <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-                    Select Generate lesson to send this configuration securely to Google Gemini. No
+                    Select Generate lesson to send this configuration securely to OpenAI. No
                     draft is shown until a real response has been validated.
                   </p>
                 </div>
@@ -115,7 +115,7 @@ function Designer() {
                 >
                   <LoaderCircle className="h-5 w-5 shrink-0 animate-spin text-accent" aria-hidden />
                   <div>
-                    <p className="font-semibold">Gemini is drafting your lesson</p>
+                    <p className="font-semibold">OpenAI is drafting your lesson</p>
                     <p className="mt-1 text-muted-foreground">
                       This can take a little while. The lesson will appear after its structure and
                       timing have been validated.

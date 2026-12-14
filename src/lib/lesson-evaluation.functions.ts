@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { GEMINI_MODEL, lessonConfigSchema, lessonPlanSchema } from "./lesson-generation.functions";
+import { lessonConfigSchema, lessonPlanSchema } from "./lesson-generation.functions";
+
+// TRACE–R evaluation remains on Gemini; only lesson generation uses OpenAI.
+export const GEMINI_MODEL = "gemini-3.8-flash";
 import {
   evaluationAIResponseSchema,
   hasExactIndicatorCoverage,

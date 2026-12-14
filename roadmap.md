@@ -27,3 +27,6 @@
 - [x] Verify teacher decisions, revision, real Gemini reassessment and comparison; both 24-indicator evaluations and the original lesson remain independently preserved, desktop/mobile comparison renders, seven mobile links and no page errors.
 - [x] Verify all eight pages on mobile, seven navigation links, safe generation errors, and original-version preservation tests.
 - [x] Bound stalled evaluation requests to two minutes; timeout test and browser retry-error checks pass without substituted results.
+
+- [x] Switch lesson generation to OpenAI (Responses API, strict JSON Schema); evaluation stays on Gemini
+- [ ] Verify a real OpenAI-generated lesson end to end — blocked: OpenAI account has no credit (insufficient_quota)

@@ -1,11 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
+import OpenAI from "openai";
 import { z } from "zod";
 import { GRADES, type Grade } from "./trace-r";
 
-// Stable Gemini model with structured-output support. The exact API identifier is
-// intentionally recorded here and returned with each successful generation.
-export const GEMINI_MODEL = "gemini-3.8-flash";
-
+// OpenAI model used for lesson generation through the Responses API with strict
+// JSON Schema output. The exact identifier is returned with each generated lesson.
+export const OPENAI_LESSON_MODEL = "gpt-5.4-mini";
+const OPENAI_TIMEOUT_MS = 120_000;
 const requiredText = (maximum: number) => z.string().trim().min(1).max(maximum);
 
 export const lessonConfigSchema = z
@@ -120,202 +121,126 @@ export function buildLessonPrompt(config: z.infer<typeof lessonConfigSchema>): s
   return `Create the lesson plan for this exact teacher configuration. If a resources or learner-needs value is empty, use ordinary classroom materials and inclusive supports without assuming unavailable equipment.\n\nConfiguration JSON:\n${JSON.stringify(config)}`;
 }
 
-const stringArray = { type: "ARRAY", items: { type: "STRING" } } as const;
+type JsonSchema = Record<string, unknown>;
+const str: JsonSchema = { type: "string" };
+const int: JsonSchema = { type: "integer" };
+const strArr: JsonSchema = { type: "array", items: str };
+const obj = (properties: Record<string, JsonSchema>): JsonSchema => ({
+  type: "object",
+  additionalProperties: false,
+  required: Object.keys(properties),
+  properties,
+});
+const arr = (items: JsonSchema): JsonSchema => ({ type: "array", items });
 
-const geminiResponseSchema = {
-  type: "OBJECT",
-  required: [
-    "title",
-    "overview",
-    "learningObjectives",
-    "priorKnowledge",
-    "introduction",
-    "teacherExplanation",
-    "studentActivities",
-    "resources",
-    "formativeAssessment",
-    "differentiation",
-    "timing",
-    "exitTicket",
-  ],
-  properties: {
-    title: { type: "STRING" },
-    overview: { type: "STRING" },
-    learningObjectives: stringArray,
-    priorKnowledge: stringArray,
-    introduction: {
-      type: "OBJECT",
-      required: ["minutes", "teacherActions", "studentActions"],
-      properties: {
-        minutes: { type: "INTEGER" },
-        teacherActions: stringArray,
-        studentActions: stringArray,
-      },
-    },
-    teacherExplanation: {
-      type: "OBJECT",
-      required: ["minutes", "keyIdeas", "examples", "checksForUnderstanding"],
-      properties: {
-        minutes: { type: "INTEGER" },
-        keyIdeas: stringArray,
-        examples: stringArray,
-        checksForUnderstanding: stringArray,
-      },
-    },
-    studentActivities: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        required: ["name", "minutes", "grouping", "instructions", "evidenceOfLearning"],
-        properties: {
-          name: { type: "STRING" },
-          minutes: { type: "INTEGER" },
-          grouping: { type: "STRING" },
-          instructions: stringArray,
-          evidenceOfLearning: { type: "STRING" },
-        },
-      },
-    },
-    resources: stringArray,
-    formativeAssessment: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        required: ["moment", "questionOrTask", "lookFor", "feedbackMove"],
-        properties: {
-          moment: { type: "STRING" },
-          questionOrTask: { type: "STRING" },
-          lookFor: { type: "STRING" },
-          feedbackMove: { type: "STRING" },
-        },
-      },
-    },
-    differentiation: {
-      type: "OBJECT",
-      required: ["readinessSupport", "extension", "languageSupport"],
-      properties: {
-        readinessSupport: stringArray,
-        extension: stringArray,
-        languageSupport: stringArray,
-      },
-    },
-    timing: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        required: ["phase", "minutes"],
-        properties: { phase: { type: "STRING" }, minutes: { type: "INTEGER" } },
-      },
-    },
-    exitTicket: {
-      type: "OBJECT",
-      required: ["task", "expectedEvidence", "successCriteria"],
-      properties: {
-        task: { type: "STRING" },
-        expectedEvidence: { type: "STRING" },
-        successCriteria: stringArray,
-      },
-    },
-  },
-} as const;
-
-const geminiApiResponseSchema = z.object({
-  candidates: z
-    .array(
-      z.object({
-        content: z
-          .object({
-            parts: z.array(z.object({ text: z.string().optional() })),
-          })
-          .optional(),
-      }),
-    )
-    .optional(),
+export const lessonPlanJsonSchema = obj({
+  title: str,
+  overview: str,
+  learningObjectives: strArr,
+  priorKnowledge: strArr,
+  introduction: obj({ minutes: int, teacherActions: strArr, studentActions: strArr }),
+  teacherExplanation: obj({
+    minutes: int,
+    keyIdeas: strArr,
+    examples: strArr,
+    checksForUnderstanding: strArr,
+  }),
+  studentActivities: arr(
+    obj({
+      name: str,
+      minutes: int,
+      grouping: str,
+      instructions: strArr,
+      evidenceOfLearning: str,
+    }),
+  ),
+  resources: strArr,
+  formativeAssessment: arr(
+    obj({ moment: str, questionOrTask: str, lookFor: str, feedbackMove: str }),
+  ),
+  differentiation: obj({ readinessSupport: strArr, extension: strArr, languageSupport: strArr }),
+  timing: arr(obj({ phase: str, minutes: int })),
+  exitTicket: obj({ task: str, expectedEvidence: str, successCriteria: strArr }),
 });
 
-function geminiHttpError(status: number): string {
-  if (status === 400)
-    return "Gemini rejected the lesson request (HTTP 400). Review the saved configuration and try again.";
-  if (status === 401 || status === 403)
-    return `Gemini rejected the configured API credential or API access (HTTP ${status}). Check the backend Gemini credential and its permissions.`;
-  if (status === 404)
-    return `The configured model, ${GEMINI_MODEL}, is unavailable for this Gemini API key (HTTP 404).`;
-  if (status === 429)
-    return "Gemini's usage limit has been reached (HTTP 429). Check the API quota or try again later.";
-  if (status >= 500)
-    return `Gemini is temporarily unavailable (HTTP ${status}). Please try again shortly.`;
-  return `Gemini could not generate the lesson (HTTP ${status}). Please try again.`;
+export function openAiErrorMessage(error: unknown): string {
+  if (error instanceof OpenAI.APIConnectionTimeoutError)
+    return "OpenAI took too long to respond. Please try again; no lesson content was substituted.";
+  if (error instanceof OpenAI.APIConnectionError)
+    return "The server could not reach OpenAI. Check the network connection and try again; no lesson content was substituted.";
+  if (error instanceof OpenAI.APIError) {
+    const status = error.status ?? 0;
+    if (status === 400)
+      return "OpenAI rejected the lesson request (HTTP 400). Review the saved configuration and try again.";
+    if (status === 401 || status === 403)
+      return `OpenAI rejected the configured API credential or access (HTTP ${status}). Check the backend OpenAI credential and its permissions.`;
+    if (status === 404)
+      return `The configured model, ${OPENAI_LESSON_MODEL}, is unavailable for this OpenAI API key (HTTP 404).`;
+    if (status === 429)
+      return "OpenAI's rate or usage limit has been reached (HTTP 429). Wait a moment, check the API quota, and try again.";
+    if (status >= 500)
+      return `OpenAI is temporarily unavailable (HTTP ${status}). Please try again shortly.`;
+    return `OpenAI could not generate the lesson (HTTP ${status}). Please try again.`;
+  }
+  return "OpenAI could not generate the lesson. Please try again; no lesson content was substituted.";
 }
 
 export const generateLessonPlan = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => lessonConfigSchema.parse(data))
   .handler(async ({ data }): Promise<LessonGenerationResult> => {
-    const apiKey = process.env["GEMINI_API_KEY"];
+    const apiKey = process.env["OPENAI_API_KEY"];
     if (!apiKey) {
       return {
         ok: false,
         error:
-          "Lesson generation is unavailable because GEMINI_API_KEY is not configured in the backend.",
+          "Lesson generation is unavailable because OPENAI_API_KEY is not configured in the backend.",
       };
     }
 
-    let response: Response;
-    try {
-      response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-            contents: [{ role: "user", parts: [{ text: buildLessonPrompt(data) }] }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              responseSchema: geminiResponseSchema,
-              maxOutputTokens: 12_000,
-            },
-          }),
-        },
-      );
-    } catch {
-      return {
-        ok: false,
-        error:
-          "The server could not reach Gemini. Check the network connection and try again; no lesson content was substituted.",
-      };
-    }
-
-    if (!response.ok) return { ok: false, error: geminiHttpError(response.status) };
-
+    const client = new OpenAI({ apiKey, timeout: OPENAI_TIMEOUT_MS, maxRetries: 2 });
     let generatedText: string;
     try {
-      const payload = geminiApiResponseSchema.parse(await response.json());
-      generatedText =
-        payload.candidates?.[0]?.content?.parts.map((part) => part.text ?? "").join("") ?? "";
-      if (!generatedText)
-        return { ok: false, error: "Gemini returned no lesson content. Please try again." };
-    } catch {
-      return {
-        ok: false,
-        error:
-          "Gemini returned an unreadable response. Please try again; no lesson content was substituted.",
-      };
+      const response = await client.responses.create({
+        model: OPENAI_LESSON_MODEL,
+        instructions: SYSTEM_INSTRUCTION,
+        input: buildLessonPrompt(data),
+        max_output_tokens: 16_000,
+        text: {
+          format: {
+            type: "json_schema",
+            name: "lesson_plan",
+            strict: true,
+            schema: lessonPlanJsonSchema,
+          },
+        },
+      });
+      if (response.status === "incomplete")
+        return {
+          ok: false,
+          error:
+            "OpenAI stopped before finishing the lesson. Please try again; no incomplete content was displayed.",
+        };
+      generatedText = response.output_text;
+    } catch (error) {
+      return { ok: false, error: openAiErrorMessage(error) };
     }
+    if (!generatedText)
+      return { ok: false, error: "OpenAI returned no lesson content. Please try again." };
 
     try {
       const plan = lessonPlanSchema.parse(JSON.parse(generatedText));
       if (!timingMatchesDuration(plan, data.duration)) {
         return {
           ok: false,
-          error: `Gemini returned a lesson whose timings do not add up to ${data.duration} minutes. Please generate it again.`,
+          error: `OpenAI returned a lesson whose timings do not add up to ${data.duration} minutes. Please generate it again.`,
         };
       }
-      return { ok: true, plan, model: GEMINI_MODEL };
+      return { ok: true, plan, model: OPENAI_LESSON_MODEL };
     } catch {
       return {
         ok: false,
         error:
-          "Gemini returned a lesson that did not match the required structure. Please try again; no incomplete content was displayed.",
+          "OpenAI returned a lesson that did not match the required structure. Please try again; no incomplete content was displayed.",
       };
     }
   });
