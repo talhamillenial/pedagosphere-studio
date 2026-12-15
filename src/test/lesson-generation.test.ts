@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildLessonPrompt,
   lessonConfigSchema,
@@ -111,23 +111,42 @@ describe("lesson generation contract", () => {
   });
 });
 
-import OpenAI from "openai";
-import { lessonPlanJsonSchema, openAiErrorMessage } from "@/lib/lesson-generation.functions";
+import { requestGemini, GEMINI_MODEL } from "@/lib/lesson-generation.functions";
 
-describe("OpenAI lesson provider", () => {
-  it("requires every lesson-plan section in the strict JSON Schema", () => {
-    expect(lessonPlanJsonSchema["required"]).toEqual(Object.keys(plan));
-    expect(lessonPlanJsonSchema["additionalProperties"]).toBe(false);
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("Gemini request reliability", () => {
+  it.each([503, 524])(
+    "retries HTTP %s at most three times with 1s and 2s backoff",
+    async (status) => {
+      vi.useFakeTimers();
+      const fetchMock = vi.fn().mockImplementation(async () => new Response("{}", { status }));
+      vi.stubGlobal("fetch", fetchMock);
+      const pending = requestGemini("test-only-key", {});
+      await vi.advanceTimersByTimeAsync(999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect((await pending).ok).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock.mock.calls[0]?.[0]).toContain(`/models/${GEMINI_MODEL}:generateContent`);
+    },
+  );
+  it.each([400, 429])("never retries HTTP %s", async (status) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await requestGemini("test-only-key", {})).toMatchObject({ ok: false, status });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
-
-  it("explains a 429 rate limit without exposing provider details", () => {
-    const error = OpenAI.APIError.generate(
-      429,
-      { error: { message: "secret detail" } },
-      "x",
-      new Headers(),
-    );
-    expect(openAiErrorMessage(error)).toContain("HTTP 429");
-    expect(openAiErrorMessage(error)).not.toContain("secret detail");
+  it("does not retry ambiguous network failures", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("network"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await requestGemini("test-only-key", {})).ok).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

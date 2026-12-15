@@ -1,9 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { lessonConfigSchema, lessonPlanSchema } from "./lesson-generation.functions";
-
-// TRACE–R evaluation remains on Gemini; only lesson generation uses OpenAI.
-export const GEMINI_MODEL = "gemini-3.8-flash";
+import {
+  lessonConfigSchema,
+  lessonPlanSchema,
+  GEMINI_MODEL,
+  requestGemini,
+} from "./lesson-generation.functions";
+export { GEMINI_MODEL } from "./lesson-generation.functions";
 import {
   evaluationAIResponseSchema,
   hasExactIndicatorCoverage,
@@ -125,6 +128,7 @@ const geminiApiResponseSchema = z.object({
   candidates: z
     .array(
       z.object({
+        finishReason: z.string().optional(),
         content: z.object({ parts: z.array(z.object({ text: z.string().optional() })) }).optional(),
       }),
     )
@@ -156,43 +160,30 @@ export const evaluateLessonWithTraceR = createServerFn({ method: "POST" })
       };
     }
 
-    const requestSignal = AbortSignal.timeout(120_000);
-    let response: Response;
-    let responseText: string;
-    try {
-      response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-        {
-          method: "POST",
-          signal: requestSignal,
-          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-            contents: [
-              { role: "user", parts: [{ text: buildEvaluationPrompt(data.config, data.plan) }] },
-            ],
-            generationConfig: {
-              responseMimeType: "application/json",
-              responseSchema: geminiResponseSchema,
-              maxOutputTokens: 24_000,
-            },
-          }),
-        },
-      );
-      if (!response.ok) return { ok: false, error: httpError(response.status) };
-      responseText = await response.text();
-    } catch {
-      return {
-        ok: false,
-        error: requestSignal.aborted
-          ? "Gemini did not finish the evaluation within two minutes. Please try again; your saved lesson and previous evaluation remain unchanged."
-          : "The server could not reach Gemini. Please try again; no evaluation was substituted.",
-      };
-    }
+    const result = await requestGemini(apiKey, {
+      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+      contents: [
+        { role: "user", parts: [{ text: buildEvaluationPrompt(data.config, data.plan) }] },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: geminiResponseSchema,
+        maxOutputTokens: 24_000,
+      },
+    });
+    if (!result.ok)
+      return { ok: false, error: result.status ? httpError(result.status) : result.error };
+    const responseText = result.text;
 
     let parsed: z.infer<typeof evaluationAIResponseSchema>;
     try {
       const payload = geminiApiResponseSchema.parse(JSON.parse(responseText));
+      if (payload.candidates?.[0]?.finishReason !== "STOP")
+        return {
+          ok: false,
+          error:
+            "Gemini did not finish the evaluation. Please try again; no incomplete scores were accepted.",
+        };
       const text =
         payload.candidates?.[0]?.content?.parts.map((part) => part.text ?? "").join("") ?? "";
       if (!text)

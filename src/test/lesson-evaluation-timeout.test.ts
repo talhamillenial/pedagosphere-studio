@@ -24,7 +24,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("ends a stalled Gemini response body after 120 seconds without substitute scores", async () => {
+it("ends a stalled Gemini response body after 90 seconds without substitute scores", async () => {
   vi.useFakeTimers();
   vi.stubEnv("GEMINI_API_KEY", "test-only-placeholder");
   const controller = new AbortController();
@@ -44,10 +44,10 @@ it("ends a stalled Gemini response body after 120 seconds without substitute sco
   });
   vi.stubGlobal("fetch", fetchMock);
   const pending = invoke(input);
-  await vi.advanceTimersByTimeAsync(120_000);
+  await vi.advanceTimersByTimeAsync(90_000);
   const result = await pending;
-  expect(timeout).toHaveBeenCalledWith(120_000);
+  expect(timeout).toHaveBeenCalledWith(90_000);
   expect(result.ok).toBe(false);
-  expect(result.error).toContain("within two minutes");
+  expect(result.error).toContain("within 90 seconds");
   expect(result).not.toHaveProperty("evaluation");
 });
