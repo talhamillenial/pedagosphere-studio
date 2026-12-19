@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
 import { AlertCircle, ClipboardCheck, LoaderCircle } from "lucide-react";
 import { PageHeader, Panel, EmptyState, Note } from "@/components/app/kit";
 import { ConfigSummary } from "@/components/app/ConfigSummary";
@@ -21,29 +20,38 @@ export const Route = createFileRoute("/evaluation")({
 });
 
 function Evaluation() {
-  const { config, original, originalEvaluation, saveOriginalEvaluation } = useLesson();
+  const {
+    config,
+    original,
+    originalEvaluation,
+    saveOriginalEvaluation,
+    aiTask,
+    aiErrors,
+    runAiTask,
+  } = useLesson();
   const runEvaluation = useServerFn(evaluateLessonWithTraceR);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const loading = aiTask === "evaluation";
+  const failure = aiErrors.evaluation;
 
-  const evaluate = async () => {
-    if (!config || !original || loading) return;
-    setLoading(true);
-    setError("");
-    try {
-      const result = await runEvaluation({ data: { config, plan: original.plan } });
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      saveOriginalEvaluation(result.evaluation);
-    } catch {
-      setError(
-        "The evaluation request could not be completed. Please try again; no scores or findings were substituted.",
-      );
-    } finally {
-      setLoading(false);
-    }
+  const evaluate = () => {
+    if (!config || !original) return;
+    const plan = original.plan;
+    void runAiTask(
+      "evaluation",
+      "The evaluation request could not be completed. Please try again; no scores or findings were substituted.",
+      async () => {
+        const result = await runEvaluation({ data: { config, plan } });
+        if (!result.ok) return result;
+        return saveOriginalEvaluation(result.evaluation, plan)
+          ? { ok: true }
+          : {
+              ok: false,
+              error:
+                "The lesson changed while it was being evaluated, so this result was not saved. Run the evaluation again for the current lesson.",
+              retryable: true,
+            };
+      },
+    );
   };
 
   return (
@@ -54,7 +62,7 @@ function Evaluation() {
         description="Gemini assesses the saved original lesson against six domains and 24 observable indicators, with explicit evidence and recommendations."
         actions={
           config && original ? (
-            <Button onClick={evaluate} disabled={loading}>
+            <Button onClick={evaluate} disabled={aiTask !== null}>
               {loading ? (
                 <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
               ) : (
@@ -107,7 +115,7 @@ function Evaluation() {
                 </span>
               </div>
             )}
-            {error && (
+            {failure && !loading && (
               <div
                 role="alert"
                 className="flex gap-3 rounded-lg border border-destructive p-4 text-sm"
@@ -115,7 +123,23 @@ function Evaluation() {
                 <AlertCircle className="h-5 w-5 shrink-0 text-destructive" aria-hidden />
                 <div>
                   <p className="font-semibold text-destructive">Evaluation was not accepted</p>
-                  <p className="mt-1 text-muted-foreground">{error}</p>
+                  <p className="mt-1 text-muted-foreground">{failure.message}</p>
+                  {originalEvaluation && (
+                    <p className="mt-1 text-muted-foreground">
+                      Your previous accepted evaluation is still shown below.
+                    </p>
+                  )}
+                  {failure.retryable && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={evaluate}
+                      disabled={aiTask !== null}
+                    >
+                      Try again
+                    </Button>
+                  )}
                 </div>
               </div>
             )}

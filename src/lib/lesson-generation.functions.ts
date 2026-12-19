@@ -106,7 +106,9 @@ export const lessonPlanSchema = z
 
 export type LessonPlan = z.infer<typeof lessonPlanSchema>;
 export type LessonGenerationResult =
-  { ok: true; plan: LessonPlan; model: string } | { ok: false; error: string };
+  | { ok: true; plan: LessonPlan; model: string }
+  /** retryable is false when sending the same request again cannot succeed yet. */
+  | { ok: false; error: string; retryable: boolean };
 
 export function timingMatchesDuration(plan: LessonPlan, duration: number): boolean {
   return plan.timing.reduce((total, item) => total + item.minutes, 0) === duration;
@@ -239,23 +241,44 @@ function geminiHttpError(status: number): string {
     return `Gemini rejected the configured API credential or API access (HTTP ${status}). Check the backend Gemini credential and its permissions.`;
   if (status === 404)
     return `The configured model, ${GEMINI_MODEL}, is unavailable for this Gemini API key (HTTP 404).`;
-  if (status === 429)
-    return "Gemini's usage limit has been reached (HTTP 429). Check the API quota or try again later.";
   if (status >= 500)
     return `Gemini is temporarily unavailable (HTTP ${status}). Please try again shortly.`;
   return `Gemini could not generate the lesson (HTTP ${status}). Please try again.`;
 }
 
+/** Explains a quota refusal with Gemini's own reset hint, so nobody retries a request that cannot succeed. */
+export function geminiQuotaMessage(failure: {
+  retryAfterSeconds?: number | undefined;
+  dailyQuota?: boolean | undefined;
+}): string {
+  const seconds = failure.retryAfterSeconds;
+  const wait =
+    seconds === undefined
+      ? ""
+      : seconds >= 3_600
+        ? `about ${Math.ceil(seconds / 3_600)} hour(s)`
+        : seconds >= 60
+          ? `about ${Math.ceil(seconds / 60)} minute(s)`
+          : `about ${Math.max(1, seconds)} second(s)`;
+  if (failure.dailyQuota)
+    return `Gemini's daily request limit for this API key has been reached (HTTP 429). The request was not repeated. The limit resets automatically; try again ${wait ? `in ${wait}` : "later"}.`;
+  return `Gemini's request rate limit has been reached (HTTP 429). The request was not repeated. Wait ${wait || "a minute"} before trying again.`;
+}
+
 export const generateLessonPlan = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => lessonConfigSchema.parse(data))
   .handler(async ({ data }): Promise<LessonGenerationResult> => {
+    const fail = (error: string, retryable = true): LessonGenerationResult => ({
+      ok: false,
+      error,
+      retryable,
+    });
     const apiKey = process.env["GEMINI_API_KEY"];
     if (!apiKey)
-      return {
-        ok: false,
-        error:
-          "Lesson generation is unavailable because GEMINI_API_KEY is not configured in the backend.",
-      };
+      return fail(
+        "Lesson generation is unavailable because GEMINI_API_KEY is not configured in the backend.",
+        false,
+      );
 
     const result = await requestGemini(apiKey, {
       systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
@@ -267,44 +290,95 @@ export const generateLessonPlan = createServerFn({ method: "POST" })
       },
     });
     if (!result.ok)
-      return { ok: false, error: result.status ? geminiHttpError(result.status) : result.error };
+      return fail(
+        result.status === 429
+          ? geminiQuotaMessage(result)
+          : result.status
+            ? geminiHttpError(result.status)
+            : result.error,
+        result.retryable,
+      );
 
     try {
       const payload = geminiApiResponseSchema.parse(JSON.parse(result.text));
       const candidate = payload.candidates?.[0];
       if (candidate?.finishReason !== "STOP")
-        return {
-          ok: false,
-          error:
-            "Gemini did not finish the lesson. Please try again; no incomplete content was displayed.",
-        };
+        return fail(
+          "Gemini did not finish the lesson. Please try again; no incomplete content was displayed.",
+        );
       const generatedText = candidate.content?.parts.map((part) => part.text ?? "").join("") ?? "";
-      if (!generatedText)
-        return { ok: false, error: "Gemini returned no lesson content. Please try again." };
+      if (!generatedText) return fail("Gemini returned no lesson content. Please try again.");
       const plan = lessonPlanSchema.parse(JSON.parse(generatedText));
       if (!timingMatchesDuration(plan, data.duration))
-        return {
-          ok: false,
-          error: `Gemini returned a lesson whose timings do not add up to ${data.duration} minutes. Please generate it again.`,
-        };
+        return fail(
+          `Gemini returned a lesson whose timings do not add up to ${data.duration} minutes. Please generate it again.`,
+        );
       return { ok: true, plan, model: GEMINI_MODEL };
     } catch {
-      return {
-        ok: false,
-        error:
-          "Gemini returned a lesson that did not match the required structure. Please try again; no incomplete content was displayed.",
-      };
+      return fail(
+        "Gemini returned a lesson that did not match the required structure. Please try again; no incomplete content was displayed.",
+      );
     }
   });
 
-/** One deadline covers retries, headers and body reads. Only explicit transient failures retry. */
+/** Stays below the hosting gateway's response limit, so the app reports its own timeout instead of a gateway error. */
+export const GEMINI_DEADLINE_MS = 90_000;
+/** A retry is only started when at least this much of the deadline is left for it. */
+const MIN_ATTEMPT_MS = 20_000;
+const TIMEOUT_ERROR =
+  "Gemini did not finish within 90 seconds. Please try again; your saved lesson and previous evaluation remain unchanged.";
+
+export type GeminiRequestResult =
+  | { ok: true; text: string }
+  | {
+      ok: false;
+      status?: number;
+      error: string;
+      /** False when repeating the same request cannot succeed (invalid request, credential, daily quota). */
+      retryable: boolean;
+      retryAfterSeconds?: number;
+      dailyQuota?: boolean;
+    };
+
+const geminiErrorBodySchema = z.object({
+  error: z.object({
+    status: z.string().optional(),
+    details: z
+      .array(
+        z.object({
+          fieldViolations: z.array(z.object({ field: z.string() })).optional(),
+          retryDelay: z.string().optional(),
+          violations: z.array(z.object({ quotaId: z.string().optional() })).optional(),
+        }),
+      )
+      .optional(),
+  }),
+});
+
+const geminiUsageSchema = z.object({
+  usageMetadata: z
+    .object({
+      promptTokenCount: z.number().optional(),
+      candidatesTokenCount: z.number().optional(),
+      thoughtsTokenCount: z.number().optional(),
+    })
+    .optional(),
+});
+
+/**
+ * The single place that calls Gemini. One deadline covers every attempt, the headers and the body.
+ * Only explicit transient server errors are retried (at most 3 attempts, 1s then 2s backoff, and
+ * never when too little time is left). HTTP 400/401/403/404/429 and network failures are sent once.
+ */
 export async function requestGemini(
   apiKey: string,
   payload: unknown,
-): Promise<{ ok: true; text: string } | { ok: false; status?: number; error: string }> {
-  const signal = AbortSignal.timeout(90_000);
+): Promise<GeminiRequestResult> {
+  const started = Date.now();
+  const signal = AbortSignal.timeout(GEMINI_DEADLINE_MS);
   const body = JSON.stringify(payload);
   for (let attempt = 0; attempt < 3; attempt += 1) {
+    let status: number;
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
@@ -316,25 +390,29 @@ export async function requestGemini(
         },
       );
       const text = await response.text();
-      if (response.ok) return { ok: true, text };
+      status = response.status;
+      if (response.ok) {
+        // Timing and token counts only: never the key, prompt or generated content.
+        let usage: z.infer<typeof geminiUsageSchema>["usageMetadata"];
+        try {
+          usage = geminiUsageSchema.parse(JSON.parse(text)).usageMetadata;
+        } catch {
+          /* Unreadable bodies are rejected by the caller's own validation. */
+        }
+        console.info("Gemini request completed", {
+          ms: Date.now() - started,
+          attempt: attempt + 1,
+          ...usage,
+        });
+        return { ok: true, text };
+      }
       // Keep diagnostic metadata only: never log the key, prompt or raw provider body.
       let code: string | undefined;
       let fields: string[] = [];
+      let retryAfterSeconds: number | undefined;
+      let dailyQuota = false;
       try {
-        const error = z
-          .object({
-            error: z.object({
-              status: z.string().optional(),
-              details: z
-                .array(
-                  z.object({
-                    fieldViolations: z.array(z.object({ field: z.string() })).optional(),
-                  }),
-                )
-                .optional(),
-            }),
-          })
-          .parse(JSON.parse(text)).error;
+        const error = geminiErrorBodySchema.parse(JSON.parse(text)).error;
         code = error.status?.match(/^[A-Z_]{1,60}$/)?.[0];
         fields =
           error.details?.flatMap(
@@ -343,27 +421,48 @@ export async function requestGemini(
                 ?.map((item) => item.field)
                 .filter((field) => /^[a-zA-Z0-9_.[\]]{1,120}$/.test(field)) ?? [],
           ) ?? [];
+        for (const detail of error.details ?? []) {
+          const delay = detail.retryDelay?.match(/^(\d{1,9})(?:\.\d+)?s$/)?.[1];
+          if (delay) retryAfterSeconds = Number(delay);
+          if (detail.violations?.some((item) => /PerDay/i.test(item.quotaId ?? "")))
+            dailyQuota = true;
+        }
       } catch {
         /* Non-JSON gateway failures still have an HTTP status. */
       }
       console.error("Gemini request failed", {
-        status: response.status,
+        status,
         code,
         fields,
         attempt: attempt + 1,
+        ms: Date.now() - started,
+        retryAfterSeconds,
+        dailyQuota,
       });
-      if (![500, 502, 503, 504, 524].includes(response.status) || attempt === 2)
-        return { ok: false, status: response.status, error: "Gemini rejected the request." };
+      const transient = [500, 502, 503, 504, 524].includes(status);
+      if (!transient || attempt === 2)
+        return {
+          ok: false,
+          status,
+          error: "Gemini rejected the request.",
+          retryable: transient || (status === 429 && !dailyQuota),
+          ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+          ...(status === 429 ? { dailyQuota } : {}),
+        };
     } catch {
       // Do not reissue an ambiguous/stalled request, which may still be computing upstream.
       return {
         ok: false,
+        retryable: true,
         error: signal.aborted
-          ? "Gemini did not finish within 90 seconds. Please try again; your saved lesson and previous evaluation remain unchanged."
+          ? TIMEOUT_ERROR
           : "The server could not reach Gemini. Please try again; no content was substituted.",
       };
     }
     const delay = 1_000 * 2 ** attempt;
+    // A retry that cannot finish before the deadline would only spend quota.
+    if (Date.now() - started + delay + MIN_ATTEMPT_MS > GEMINI_DEADLINE_MS)
+      return { ok: false, status, error: "Gemini rejected the request.", retryable: true };
     await new Promise<void>((resolve) => {
       if (signal.aborted) {
         resolve();
@@ -377,12 +476,11 @@ export async function requestGemini(
       const timer = setTimeout(finish, delay);
       signal.addEventListener("abort", finish, { once: true });
     });
-    if (signal.aborted)
-      return {
-        ok: false,
-        error:
-          "Gemini did not finish within 90 seconds. Please try again; your saved lesson and previous evaluation remain unchanged.",
-      };
+    if (signal.aborted) return { ok: false, retryable: true, error: TIMEOUT_ERROR };
   }
-  return { ok: false, error: "Gemini is temporarily unavailable. Please try again." };
+  return {
+    ok: false,
+    retryable: true,
+    error: "Gemini is temporarily unavailable. Please try again.",
+  };
 }

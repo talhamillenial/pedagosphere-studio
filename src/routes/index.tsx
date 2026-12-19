@@ -22,7 +22,7 @@ const STEPS = [
   },
   {
     to: "/designer",
-    title: "Generate with OpenAI",
+    title: "Generate with Gemini",
     body: "A real AI-drafted lesson from your saved configuration.",
   },
   {

@@ -64,7 +64,7 @@ function Research() {
           <ol className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-7">
             {[
               "Configure lesson",
-              "Generate with OpenAI",
+              "Generate with Gemini",
               "Evaluate with TRACE–R",
               "Review critical issues",
               "Teacher revises",

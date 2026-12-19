@@ -24,30 +24,39 @@ function changeLabel(change: number) {
 }
 
 function Reports() {
-  const { config, revised, originalEvaluation, revisedEvaluation, saveRevisedEvaluation } =
-    useLesson();
+  const {
+    config,
+    revised,
+    originalEvaluation,
+    revisedEvaluation,
+    saveRevisedEvaluation,
+    aiTask,
+    aiErrors,
+    runAiTask,
+  } = useLesson();
   const runEvaluation = useServerFn(evaluateLessonWithTraceR);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const loading = aiTask === "reassessment";
+  const failure = aiErrors.reassessment;
 
-  const reassess = async () => {
-    if (!config || !revised || loading) return;
-    setLoading(true);
-    setError("");
-    try {
-      const result = await runEvaluation({ data: { config, plan: revised.plan } });
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      saveRevisedEvaluation(result.evaluation);
-    } catch {
-      setError(
-        "The reassessment could not be completed. Please try again; no revised scores or findings were substituted.",
-      );
-    } finally {
-      setLoading(false);
-    }
+  const reassess = () => {
+    if (!config || !revised) return;
+    const plan = revised.plan;
+    void runAiTask(
+      "reassessment",
+      "The reassessment could not be completed. Please try again; no revised scores or findings were substituted.",
+      async () => {
+        const result = await runEvaluation({ data: { config, plan } });
+        if (!result.ok) return result;
+        return saveRevisedEvaluation(result.evaluation, plan)
+          ? { ok: true }
+          : {
+              ok: false,
+              error:
+                "The revised lesson changed while it was being reassessed, so this result was not saved. Run the reassessment again for the current revision.",
+              retryable: true,
+            };
+      },
+    );
   };
 
   if (!config || !revised || !originalEvaluation) {
@@ -87,7 +96,7 @@ function Reports() {
         description="Gemini reassesses only the revised lesson. The original evaluation remains preserved for domain, indicator and critical-issue comparison."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button onClick={reassess} disabled={loading}>
+            <Button onClick={reassess} disabled={aiTask !== null}>
               {loading ? (
                 <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
               ) : (
@@ -123,7 +132,7 @@ function Reports() {
               Independently evaluating the saved revised lesson against the same 24 indicators…
             </div>
           )}
-          {error && (
+          {failure && !loading && (
             <div
               role="alert"
               className="flex gap-3 rounded-lg border border-destructive p-4 text-sm"
@@ -131,7 +140,23 @@ function Reports() {
               <AlertCircle className="h-5 w-5 shrink-0 text-destructive" aria-hidden />
               <div>
                 <p className="font-semibold text-destructive">Reassessment was not accepted</p>
-                <p className="mt-1 text-muted-foreground">{error}</p>
+                <p className="mt-1 text-muted-foreground">{failure.message}</p>
+                {revisedEvaluation && (
+                  <p className="mt-1 text-muted-foreground">
+                    Your previous accepted reassessment is still shown below.
+                  </p>
+                )}
+                {failure.retryable && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={reassess}
+                    disabled={aiTask !== null}
+                  >
+                    Try again
+                  </Button>
+                )}
               </div>
             </div>
           )}

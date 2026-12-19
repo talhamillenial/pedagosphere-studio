@@ -14,7 +14,7 @@ export const Route = createFileRoute("/designer")({
   head: () =>
     pageHead(
       "AI Lesson Designer",
-      "Generate a complete, structured lesson plan from your saved Instructional Design Studio configuration using OpenAI.",
+      "Generate a complete, structured lesson plan from your saved Instructional Design Studio configuration using Gemini.",
     ),
   component: Designer,
 });
@@ -22,30 +22,39 @@ export const Route = createFileRoute("/designer")({
 type GenerationStatus = "idle" | "loading" | "success" | "error";
 
 function Designer() {
-  const { config, original, hydrated, saveOriginal } = useLesson();
+  const { config, original, hydrated, saveOriginal, aiTask, aiErrors, runAiTask } = useLesson();
   const runGeneration = useServerFn(generateLessonPlan);
-  const [status, setStatus] = useState<GenerationStatus>("idle");
-  const [error, setError] = useState("");
+  const [succeeded, setSucceeded] = useState(false);
+  const failure = aiErrors.generation;
+  const status: GenerationStatus =
+    aiTask === "generation"
+      ? "loading"
+      : failure
+        ? "error"
+        : succeeded && original
+          ? "success"
+          : "idle";
 
-  const generate = async () => {
-    if (!config || status === "loading") return;
-    setStatus("loading");
-    setError("");
-    try {
-      const result = await runGeneration({ data: config });
-      if (!result.ok) {
-        setStatus("error");
-        setError(result.error);
-        return;
-      }
-      saveOriginal(result.plan, result.model);
-      setStatus("success");
-    } catch {
-      setStatus("error");
-      setError(
-        "The lesson request could not be completed. Check your saved configuration and try again; no lesson content was substituted.",
-      );
-    }
+  const generate = () => {
+    if (!config) return;
+    setSucceeded(false);
+    void runAiTask(
+      "generation",
+      "The lesson request could not be completed. Check your saved configuration and try again; no lesson content was substituted.",
+      async () => {
+        const result = await runGeneration({ data: config });
+        if (!result.ok) return result;
+        if (!saveOriginal(result.plan, result.model, config))
+          return {
+            ok: false,
+            error:
+              "The saved configuration changed while the lesson was being generated, so this lesson was not saved. Generate it again for the current configuration.",
+            retryable: true,
+          };
+        setSucceeded(true);
+        return { ok: true };
+      },
+    );
   };
 
   return (
@@ -72,7 +81,7 @@ function Designer() {
           <Panel
             title="Lesson generation"
             aside={
-              <Button onClick={generate} disabled={status === "loading"}>
+              <Button onClick={generate} disabled={aiTask !== null}>
                 {status === "loading" ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
                 ) : (
@@ -92,7 +101,7 @@ function Designer() {
                   <Sparkles className="mx-auto mb-3 h-6 w-6 text-accent" aria-hidden />
                   <p className="font-medium text-primary">Your saved configuration is ready.</p>
                   <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-                    Select Generate lesson to send this configuration securely to OpenAI. No
+                    Select Generate lesson to send this configuration securely to Gemini. No
                     draft is shown until a real response has been validated.
                   </p>
                 </div>
@@ -115,7 +124,7 @@ function Designer() {
                 >
                   <LoaderCircle className="h-5 w-5 shrink-0 animate-spin text-accent" aria-hidden />
                   <div>
-                    <p className="font-semibold">OpenAI is drafting your lesson</p>
+                    <p className="font-semibold">Gemini is drafting your lesson</p>
                     <p className="mt-1 text-muted-foreground">
                       This can take a little while. The lesson will appear after its structure and
                       timing have been validated.
@@ -131,10 +140,22 @@ function Designer() {
                   <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden />
                   <div>
                     <p className="font-semibold text-destructive">Lesson generation failed</p>
-                    <p className="mt-1 text-muted-foreground">{error}</p>
+                    <p className="mt-1 text-muted-foreground">{failure?.message}</p>
                     <p className="mt-2 text-xs text-muted-foreground">
                       No mock or partial lesson content has been substituted.
+                      {original ? " Your previously saved lesson is unchanged." : ""}
                     </p>
+                    {failure?.retryable && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-3"
+                        onClick={generate}
+                        disabled={aiTask !== null}
+                      >
+                        Try again
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
